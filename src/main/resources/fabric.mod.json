@@ -1,0 +1,41 @@
+{
+	"schemaVersion": 1,
+	"id": "cleanshave",
+	"version": "${version}",
+	"name": "CleanShave",
+	"description": "Adapts Minecraft's Beardifier to actual structure footprints instead of full bounding boxes and skips air-only connector plates.",
+	"authors": [
+		"K8bus"
+	],
+	"contact": {
+		"homepage": "https://github.com/K8bus/CleanShave",
+		"sources": "https://github.com/K8bus/CleanShave"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/cleanshave/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.k8bus.cleanshave.CleanShave"
+		],
+		"client": [
+			"com.k8bus.cleanshave.client.CleanShaveClient"
+		],
+		"fabric-datagen": [
+			"com.k8bus.cleanshave.client.CleanShaveDataGenerator"
+		]
+	},
+	"mixins": [
+		"cleanshave.mixins.json",
+		{
+			"config": "cleanshave.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
