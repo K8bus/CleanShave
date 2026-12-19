@@ -26,7 +26,6 @@ import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Resolves and caches {@link FootprintField}s for {@link StructureTemplate}s
@@ -43,7 +42,7 @@ public final class StructureFootprintCache {
 	private StructureFootprintCache() {
 	}
 
-	public static @Nullable PieceFootprint resolve(StructurePiece piece, TerrainAdjustment adjustment) {
+	public static PieceFootprint resolve(StructurePiece piece, TerrainAdjustment adjustment) {
 		if (!(piece instanceof PoolElementStructurePiece poolPiece)) {
 			return null;
 		}
@@ -100,7 +99,7 @@ public final class StructureFootprintCache {
 		return false;
 	}
 
-	private static @Nullable TemplateFootprints getOrCompute(StructureTemplate template) {
+	private static TemplateFootprints getOrCompute(StructureTemplate template) {
 		synchronized (CACHE) {
 			if (CACHE.containsKey(template)) {
 				return CACHE.get(template);
@@ -113,7 +112,7 @@ public final class StructureFootprintCache {
 		return computed;
 	}
 
-	private static @Nullable TemplateFootprints compute(StructureTemplate template) {
+	private static TemplateFootprints compute(StructureTemplate template) {
 		Vec3i size = template.getSize();
 		int sizeX = size.getX();
 		int sizeY = size.getY();

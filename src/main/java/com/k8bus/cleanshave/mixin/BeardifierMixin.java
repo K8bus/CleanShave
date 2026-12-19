@@ -4,12 +4,10 @@ import com.k8bus.cleanshave.FootprintField;
 import com.k8bus.cleanshave.PieceFootprint;
 import com.k8bus.cleanshave.StructureFootprintCache;
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import it.unimi.dsi.fastutil.objects.ObjectList;
-
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.levelgen.Beardifier;
@@ -22,7 +20,7 @@ import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawJunction;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 
-import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -32,6 +30,27 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Beardifier.class)
 public abstract class BeardifierMixin {
+	@Shadow
+	@Final
+	public static Beardifier EMPTY;
+
+	@Shadow
+	@Final
+	private List<Beardifier.Rigid> pieces;
+
+	@Shadow
+	@Final
+	private List<JigsawJunction> junctions;
+
+	@Shadow
+	@Final
+	private BoundingBox affectedBox;
+
+	@Shadow
+	private static BoundingBox includeBoundingBox(BoundingBox target, BoundingBox box) {
+		throw new AssertionError();
+	}
+
 	@Shadow
 	private static double getBuryContribution(double dx, double dy, double dz) {
 		throw new AssertionError();
@@ -43,13 +62,7 @@ public abstract class BeardifierMixin {
 	}
 
 	@Unique
-	private Beardifier.Rigid @Nullable [] cleanshave$rigids;
-
-	@Unique
-	private PieceFootprint @Nullable [] cleanshave$footprints;
-
-	@Unique
-	private JigsawJunction @Nullable [] cleanshave$junctions;
+	private PieceFootprint[] cleanshave$footprints;
 
 	@Inject(method = "forStructuresInChunk", at = @At("HEAD"), cancellable = true)
 	private static void cleanshave$forStructuresInChunk(
@@ -57,17 +70,23 @@ public abstract class BeardifierMixin {
 			ChunkPos chunkPos,
 			CallbackInfoReturnable<Beardifier> cir
 	) {
-		int minChunkX = chunkPos.getMinBlockX();
-		int minChunkZ = chunkPos.getMinBlockZ();
-		ObjectList<Beardifier.Rigid> rigidPieces = new ObjectArrayList<>(10);
-		List<PieceFootprint> footprints = new ArrayList<>(10);
-		ObjectList<JigsawJunction> jigsawJunctions = new ObjectArrayList<>(32);
-		boolean hasAnyFootprint = false;
-
 		List<StructureStart> starts = structureManager.startsForStructure(
 				chunkPos,
 				structure -> structure.terrainAdaptation() != TerrainAdjustment.NONE
 		);
+		if (starts.isEmpty()) {
+			cir.setReturnValue(EMPTY);
+			return;
+		}
+
+		int minChunkX = chunkPos.getMinBlockX();
+		int minChunkZ = chunkPos.getMinBlockZ();
+		List<Beardifier.Rigid> rigidPieces = new ArrayList<>();
+		List<PieceFootprint> footprints = new ArrayList<>();
+		List<JigsawJunction> jigsawJunctions = new ArrayList<>();
+		BoundingBox affected = null;
+		boolean hasAnyFootprint = false;
+
 		for (StructureStart start : starts) {
 			TerrainAdjustment adjustment = start.getStructure().terrainAdaptation();
 			for (StructurePiece piece : start.getPieces()) {
@@ -87,6 +106,10 @@ public abstract class BeardifierMixin {
 							if (footprint != null) {
 								hasAnyFootprint = true;
 							}
+							affected = includeBoundingBox(
+									affected,
+									footprint != null ? footprint.tightWorldBox() : piece.getBoundingBox()
+							);
 						}
 					}
 
@@ -98,6 +121,8 @@ public abstract class BeardifierMixin {
 								&& sourceX < minChunkX + 15 + Beardifier.BEARD_KERNEL_RADIUS
 								&& sourceZ < minChunkZ + 15 + Beardifier.BEARD_KERNEL_RADIUS) {
 							jigsawJunctions.add(junction);
+							BoundingBox junctionBox = new BoundingBox(new BlockPos(sourceX, junction.getSourceGroundY(), sourceZ));
+							affected = includeBoundingBox(affected, junctionBox);
 						}
 					}
 				} else {
@@ -110,36 +135,46 @@ public abstract class BeardifierMixin {
 					if (footprint != null) {
 						hasAnyFootprint = true;
 					}
+					affected = includeBoundingBox(
+							affected,
+							footprint != null ? footprint.tightWorldBox() : piece.getBoundingBox()
+					);
 				}
 			}
 		}
 
-		Beardifier beardifier = new Beardifier(rigidPieces.iterator(), jigsawJunctions.iterator());
+		if (affected == null) {
+			cir.setReturnValue(EMPTY);
+			return;
+		}
+
+		BoundingBox inflated = affected.inflatedBy(24);
+		Beardifier beardifier = new Beardifier(List.copyOf(rigidPieces), List.copyOf(jigsawJunctions), inflated);
 		if (hasAnyFootprint) {
-			BeardifierMixin mixed = (BeardifierMixin) (Object) beardifier;
-			mixed.cleanshave$rigids = rigidPieces.toArray(new Beardifier.Rigid[0]);
-			mixed.cleanshave$footprints = footprints.toArray(new PieceFootprint[0]);
-			mixed.cleanshave$junctions = jigsawJunctions.toArray(new JigsawJunction[0]);
+			((BeardifierMixin) (Object) beardifier).cleanshave$footprints = footprints.toArray(new PieceFootprint[0]);
 		}
 		cir.setReturnValue(beardifier);
 	}
 
 	@Inject(method = "compute", at = @At("HEAD"), cancellable = true)
 	private void cleanshave$compute(DensityFunction.FunctionContext context, CallbackInfoReturnable<Double> cir) {
-		Beardifier.Rigid[] rigids = this.cleanshave$rigids;
 		PieceFootprint[] footprints = this.cleanshave$footprints;
-		JigsawJunction[] junctions = this.cleanshave$junctions;
-		if (rigids == null || footprints == null || junctions == null) {
+		if (footprints == null) {
 			return;
 		}
 
 		int x = context.blockX();
 		int y = context.blockY();
 		int z = context.blockZ();
-		double value = 0.0;
+		if (this.affectedBox != null && !this.affectedBox.isInside(x, y, z)) {
+			cir.setReturnValue(0.0);
+			return;
+		}
 
-		for (int i = 0; i < rigids.length; i++) {
-			Beardifier.Rigid rigid = rigids[i];
+		double value = 0.0;
+		int pieceCount = this.pieces.size();
+		for (int i = 0; i < pieceCount; i++) {
+			Beardifier.Rigid rigid = this.pieces.get(i);
 			BoundingBox box = rigid.box();
 			PieceFootprint footprint = footprints[i];
 
@@ -175,7 +210,7 @@ public abstract class BeardifierMixin {
 			};
 		}
 
-		for (JigsawJunction junction : junctions) {
+		for (JigsawJunction junction : this.junctions) {
 			int dx = x - junction.getSourceX();
 			int dy = y - junction.getSourceGroundY();
 			int dz = z - junction.getSourceZ();
