@@ -17,25 +17,15 @@
 	"entrypoints": {
 		"main": [
 			"com.k8bus.cleanshave.CleanShave"
-		],
-		"client": [
-			"com.k8bus.cleanshave.client.CleanShaveClient"
-		],
-		"fabric-datagen": [
-			"com.k8bus.cleanshave.client.CleanShaveDataGenerator"
 		]
 	},
 	"mixins": [
-		"cleanshave.mixins.json",
-		{
-			"config": "cleanshave.client.mixins.json",
-			"environment": "client"
-		}
+		"cleanshave.mixins.json"
 	],
 	"depends": {
-		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.3",
-		"java": ">=25",
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
 		"fabric-api": "*"
 	}
 }

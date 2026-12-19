@@ -1,5 +1,6 @@
 package com.k8bus.cleanshave;
 
+import com.k8bus.cleanshave.mixin.ListPoolElementAccessor;
 import com.k8bus.cleanshave.mixin.PoolElementStructurePieceAccessor;
 import com.k8bus.cleanshave.mixin.SinglePoolElementInvoker;
 import com.k8bus.cleanshave.mixin.StructureTemplateAccessor;
@@ -25,7 +26,7 @@ import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
-import org.jspecify.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Resolves and caches {@link FootprintField}s for {@link StructureTemplate}s
@@ -75,7 +76,7 @@ public final class StructureFootprintCache {
 			return true;
 		}
 		if (element instanceof ListPoolElement listElement) {
-			for (StructurePoolElement child : listElement.getElements()) {
+			for (StructurePoolElement child : ((ListPoolElementAccessor) listElement).cleanshave$getElements()) {
 				if (!collectEntries(child, manager, position, rotation, useBaseLayerOnly, out)) {
 					return false;
 				}

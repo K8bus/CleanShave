@@ -54,7 +54,14 @@ public final class PieceFootprint {
 		BoundingBox combined = null;
 		for (Entry entry : entries) {
 			BoundingBox box = entry.field.tightWorldBox(entry.box, entry.rotation);
-			combined = combined == null ? box : BoundingBox.encapsulating(combined, box);
+			combined = combined == null ? box : new BoundingBox(
+					Math.min(combined.minX(), box.minX()),
+					Math.min(combined.minY(), box.minY()),
+					Math.min(combined.minZ(), box.minZ()),
+					Math.max(combined.maxX(), box.maxX()),
+					Math.max(combined.maxY(), box.maxY()),
+					Math.max(combined.maxZ(), box.maxZ())
+			);
 		}
 		return new PieceFootprint(entries, combined);
 	}
