@@ -1,7 +1,7 @@
 plugins {
 	id 'java-library'
 	id 'maven-publish'
-	id 'net.neoforged.moddev' version '2.0.150'
+	id 'net.neoforged.moddev.legacyforge' version '2.0.150'
 	id 'idea'
 }
 
@@ -17,25 +17,23 @@ java {
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(21)
 	}
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
 }
 
-neoForge {
-	version = project.neo_version
+legacyForge {
+	version = "${minecraft_version}-${forge_version}"
 
 	runs {
 		client {
 			client()
-			systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
 		}
-
 		server {
 			server()
 			programArgument '--nogui'
-			systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
 		}
-
 		configureEach {
-			gameDirectory = project.file('run/neoforge')
+			gameDirectory = project.file('run/forge')
 			logLevel = org.slf4j.event.Level.INFO
 		}
 	}
@@ -47,11 +45,21 @@ neoForge {
 	}
 }
 
+mixin {
+	add sourceSets.main, 'cleanshave.refmap.json'
+	config 'cleanshave.mixins.json'
+}
+
+dependencies {
+	annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
 	var replaceProperties = [
 			minecraft_version      : minecraft_version,
 			minecraft_version_range: minecraft_version_range,
-			neo_version            : neo_version,
+			forge_version_range    : forge_version_range,
+			loader_version_range   : loader_version_range,
 			mod_id                 : mod_id,
 			mod_name               : mod_name,
 			mod_license            : mod_license,
@@ -64,16 +72,22 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
 }
 
 sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
+legacyForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
 	options.encoding = 'UTF-8'
-	options.release = 21
+	options.release = 17
 }
 
 jar {
 	def projectName = project.name
 	inputs.property "projectName", projectName
+
+	manifest {
+		attributes([
+				'MixinConfigs': 'cleanshave.mixins.json'
+		])
+	}
 
 	from("LICENSE") {
 		rename { "${it}_$projectName" }
@@ -87,12 +101,5 @@ publishing {
 		}
 	}
 	repositories {
-	}
-}
-
-idea {
-	module {
-		downloadSources = true
-		downloadJavadoc = true
 	}
 }
