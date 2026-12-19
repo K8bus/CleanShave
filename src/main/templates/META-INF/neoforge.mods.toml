@@ -1,0 +1,30 @@
+license="${mod_license}"
+issueTrackerURL="https://github.com/K8bus/CleanShave/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+displayURL="https://github.com/K8bus/CleanShave"
+iconFile="assets/cleanshave/icon.png"
+authors="K8bus"
+description='''
+Adapts Minecraft's Beardifier to actual structure footprints instead of full bounding boxes and skips air-only connector plates.
+'''
+
+[[mixins]]
+config="cleanshave.mixins.json"
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
