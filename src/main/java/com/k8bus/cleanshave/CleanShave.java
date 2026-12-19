@@ -1,22 +1,16 @@
 package com.k8bus.cleanshave;
 
-import net.fabricmc.api.ModInitializer;
-
-import net.minecraft.resources.ResourceLocation;
+import net.neoforged.fml.common.Mod;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class CleanShave implements ModInitializer {
+@Mod(CleanShave.MOD_ID)
+public class CleanShave {
 	public static final String MOD_ID = "cleanshave";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-	@Override
-	public void onInitialize() {
+	public CleanShave() {
 		LOGGER.info("CleanShave initialized.");
-	}
-
-	public static ResourceLocation id(String path) {
-		return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
 	}
 }
