@@ -33,7 +33,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Beardifier.class)
 public abstract class BeardifierMixin {
 	@Shadow
-	private static double getBuryContribution(double dx, double dy, double dz) {
+	private static double getBuryContribution(int dx, int dy, int dz) {
 		throw new AssertionError();
 	}
 
@@ -164,14 +164,12 @@ public abstract class BeardifierMixin {
 				case NONE -> 0;
 				case BURY, BEARD_THIN -> dyToGround;
 				case BEARD_BOX -> Math.max(0, Math.max(groundY - y, y - box.maxY()));
-				case ENCAPSULATE -> Math.max(0, Math.max(box.minY() - y, y - box.maxY()));
 			};
 
 			value += switch (adjustment) {
 				case NONE -> 0.0;
-				case BURY -> getBuryContribution(dx, dy / 2.0, dz);
+				case BURY -> getBuryContribution(dx, dy, dz);
 				case BEARD_THIN, BEARD_BOX -> getBeardContribution(dx, dy, dz, dyToGround) * 0.8;
-				case ENCAPSULATE -> getBuryContribution(dx / 2.0, dy / 2.0, dz / 2.0) * 0.8;
 			};
 		}
 
