@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.levelgen.Beardifier;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -43,17 +44,21 @@ public abstract class BeardifierMixin {
 	private List<JigsawJunction> junctions;
 
 	@Shadow
+	@Final
+	private @Nullable BoundingBox affectedBox;
+
+	@Shadow
 	private static BoundingBox includeBoundingBox(@Nullable BoundingBox target, BoundingBox box) {
 		throw new AssertionError();
 	}
 
 	@Shadow
-	private static float getBuryContribution(float dx, float dy, float dz) {
+	private static double getBuryContribution(double dx, double dy, double dz) {
 		throw new AssertionError();
 	}
 
 	@Shadow
-	private static float getBeardContribution(int dx, int dy, int dz, int dyToGround) {
+	private static double getBeardContribution(int dx, int dy, int dz, int dyToGround) {
 		throw new AssertionError();
 	}
 
@@ -67,8 +72,7 @@ public abstract class BeardifierMixin {
 			CallbackInfoReturnable<Beardifier> cir
 	) {
 		List<StructureStart> starts = structureManager.startsForStructure(
-				chunkPos.x(),
-				chunkPos.z(),
+				chunkPos,
 				structure -> structure.terrainAdaptation() != TerrainAdjustment.NONE
 		);
 		if (starts.isEmpty()) {
@@ -93,9 +97,7 @@ public abstract class BeardifierMixin {
 				if (piece instanceof PoolElementStructurePiece poolPiece) {
 					if (poolPiece.getElement().getProjection() == StructureTemplatePool.Projection.RIGID) {
 						PieceFootprint footprint = StructureFootprintCache.resolve(poolPiece, adjustment);
-						if (footprint != null && footprint.isEmpty()) {
-							// Skip air-only / marker-only plates (e.g. pillager_outpost/base_plate, feature_plate).
-						} else {
+						if (footprint == null || !footprint.isEmpty()) {
 							rigidPieces.add(new Beardifier.Rigid(
 									poolPiece.getBoundingBox(),
 									adjustment,
@@ -155,14 +157,22 @@ public abstract class BeardifierMixin {
 		cir.setReturnValue(beardifier);
 	}
 
-	@Inject(method = "sampleValueUnchecked", at = @At("HEAD"), cancellable = true)
-	private void cleanshave$sampleValueUnchecked(int x, int y, int z, CallbackInfoReturnable<Float> cir) {
+	@Inject(method = "compute", at = @At("HEAD"), cancellable = true)
+	private void cleanshave$compute(DensityFunction.FunctionContext context, CallbackInfoReturnable<Double> cir) {
 		PieceFootprint[] footprints = this.cleanshave$footprints;
 		if (footprints == null) {
 			return;
 		}
 
-		float value = 0.0F;
+		int x = context.blockX();
+		int y = context.blockY();
+		int z = context.blockZ();
+		if (this.affectedBox != null && !this.affectedBox.isInside(x, y, z)) {
+			cir.setReturnValue(0.0);
+			return;
+		}
+
+		double value = 0.0;
 		int pieceCount = this.pieces.size();
 		for (int i = 0; i < pieceCount; i++) {
 			Beardifier.Rigid rigid = this.pieces.get(i);
@@ -194,10 +204,10 @@ public abstract class BeardifierMixin {
 			};
 
 			value += switch (adjustment) {
-				case NONE -> 0.0F;
-				case BURY -> getBuryContribution(dx, dy / 2.0F, dz);
-				case BEARD_THIN, BEARD_BOX -> getBeardContribution(dx, dy, dz, dyToGround) * 0.8F;
-				case ENCAPSULATE -> getBuryContribution(dx / 2.0F, dy / 2.0F, dz / 2.0F) * 0.8F;
+				case NONE -> 0.0;
+				case BURY -> getBuryContribution(dx, dy / 2.0, dz);
+				case BEARD_THIN, BEARD_BOX -> getBeardContribution(dx, dy, dz, dyToGround) * 0.8;
+				case ENCAPSULATE -> getBuryContribution(dx / 2.0, dy / 2.0, dz / 2.0) * 0.8;
 			};
 		}
 
@@ -205,7 +215,7 @@ public abstract class BeardifierMixin {
 			int dx = x - junction.getSourceX();
 			int dy = y - junction.getSourceGroundY();
 			int dz = z - junction.getSourceZ();
-			value += getBeardContribution(dx, dy, dz, dy) * 0.4F;
+			value += getBeardContribution(dx, dy, dz, dy) * 0.4;
 		}
 
 		cir.setReturnValue(value);
